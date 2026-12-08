@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 const checkoutSchema = z.object({
-  paymentMethod: z.enum(["WHATSAPP_QR", "COD"]).default("WHATSAPP_QR"),
+  paymentMethod: z.enum(["WHATSAPP_QR"]).default("WHATSAPP_QR"),
   customer: z.object({
     firstName: z.string().trim().min(1, "First name is required"),
     lastName: z.string().trim().min(1, "Last name is required"),

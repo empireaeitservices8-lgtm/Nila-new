@@ -116,7 +116,7 @@ export default function ProductDetailActions({
         />
         <div className="flex items-center gap-2 text-sm text-slate-500 font-medium px-2">
           <ShoppingBag className="w-4 h-4 text-orange-500" />
-          <span>Cash on Delivery available</span>
+          <span>Easy WhatsApp QR payment</span>
         </div>
       </div>
     </div>

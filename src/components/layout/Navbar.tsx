@@ -44,7 +44,7 @@ export function Navbar() {
       {/* Top Announcement Bar */}
       <div className="bg-slate-900 text-slate-200 text-xs py-2 px-4 text-center font-medium">
         <span>
-          100% Pure &amp; Natural Kerala Spices &amp; Pickles — Cash on Delivery Available{" "}
+          100% Pure &amp; Natural Kerala Spices &amp; Pickles{" "}
         </span>
         <Link
           href="/shop"

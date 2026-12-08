@@ -655,7 +655,7 @@ export default function AdminDashboard({
                 {activeTab === "categories" &&
                   "Organize catalog categories and cover imagery"}
                 {activeTab === "orders" &&
-                  "Track WhatsApp QR & Cash on Delivery customer orders"}
+                  "Track WhatsApp QR customer orders"}
               </p>
             </div>
           </div>
@@ -812,7 +812,7 @@ export default function AdminDashboard({
                                 <p className="text-xs text-slate-500">
                                   #{order.id.slice(-8)} •{" "}
                                   {order.items.length} item(s) •{" "}
-                                  {order.payment?.provider || "COD"}
+                                  {order.payment?.provider || "WHATSAPP_QR"}
                                 </p>
                               </div>
                               <div className="flex items-center gap-3 shrink-0">
@@ -1445,7 +1445,7 @@ export default function AdminDashboard({
                                 ) : (
                                   <Banknote className="w-3 h-3 text-slate-600" />
                                 )}
-                                {order.payment?.provider || "COD"}
+                                {order.payment?.provider || "WHATSAPP_QR"}
                               </span>
                             </div>
                             <h3 className="font-bold text-lg text-slate-900">

@@ -5,20 +5,19 @@ import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import {
-  Banknote,
   CheckCircle2,
   ExternalLink,
   MessageCircle,
   QrCode,
 } from "lucide-react";
 
-type PaymentMethod = "WHATSAPP_QR" | "COD";
+type PaymentMethod = "WHATSAPP_QR";
 
 type ConfirmedOrder = {
   orderId: string;
   finalAmount: number;
   paymentMethod: PaymentMethod;
-  whatsappUrl: string | null;
+  whatsappUrl: string;
 };
 
 const OWNER_WHATSAPP_NUMBER = (
@@ -29,8 +28,7 @@ export default function CheckoutPage() {
   const { cart, cartTotal, clearCart } = useCart();
   const router = useRouter();
 
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("WHATSAPP_QR");
+  const paymentMethod: PaymentMethod = "WHATSAPP_QR";
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -120,14 +118,11 @@ export default function CheckoutPage() {
       const resolvedAmount = Number(data.finalAmount ?? cartTotal);
       const resolvedItems = Array.isArray(data.items) ? data.items : cart;
 
-      let whatsappUrl: string | null = null;
-      if (paymentMethod === "WHATSAPP_QR") {
-        whatsappUrl = buildWhatsAppUrl(
-          resolvedOrderId,
-          resolvedItems,
-          resolvedAmount
-        );
-      }
+      const whatsappUrl = buildWhatsAppUrl(
+        resolvedOrderId,
+        resolvedItems,
+        resolvedAmount
+      );
 
       setConfirmedOrder({
         orderId: resolvedOrderId,
@@ -137,10 +132,8 @@ export default function CheckoutPage() {
       });
       clearCart();
 
-      if (whatsappUrl) {
-        // Direct navigation avoids browser popup blockers after async fetch
-        window.location.assign(whatsappUrl);
-      }
+      // Direct navigation avoids browser popup blockers after async fetch
+      window.location.assign(whatsappUrl);
     } catch (error) {
       console.error(error);
       setErrorMessage(
@@ -164,33 +157,25 @@ export default function CheckoutPage() {
           Order ID: {confirmedOrder.orderId} • ₹{confirmedOrder.finalAmount}
         </p>
 
-        {confirmedOrder.paymentMethod === "WHATSAPP_QR" &&
-        confirmedOrder.whatsappUrl ? (
-          <div className="bg-green-50 border border-green-200 rounded-3xl p-6 max-w-lg mb-8 space-y-4">
-            <div className="flex items-center justify-center gap-2 text-green-800 font-bold">
-              <QrCode className="w-5 h-5" />
-              <span>Complete Payment via WhatsApp QR Code</span>
-            </div>
-            <p className="text-sm text-green-800/90 leading-relaxed">
-              Redirecting you to WhatsApp with your pre-filled order details.
-              If WhatsApp didn&apos;t open automatically, click the button below
-              and we&apos;ll send your payment QR code right away.
-            </p>
-            <a
-              href={confirmedOrder.whatsappUrl}
-              className="inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold px-6 py-3.5 rounded-full shadow-md transition-colors w-full sm:w-auto"
-            >
-              <MessageCircle className="w-5 h-5" />
-              <span>Open WhatsApp to Pay</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
+        <div className="bg-green-50 border border-green-200 rounded-3xl p-6 max-w-lg mb-8 space-y-4">
+          <div className="flex items-center justify-center gap-2 text-green-800 font-bold">
+            <QrCode className="w-5 h-5" />
+            <span>Complete Payment via WhatsApp QR Code</span>
           </div>
-        ) : (
-          <p className="text-lg text-slate-600 mb-8 max-w-md">
-            Thank you for your purchase. We have received your Cash on Delivery
-            order and will process it shortly.
+          <p className="text-sm text-green-800/90 leading-relaxed">
+            Redirecting you to WhatsApp with your pre-filled order details.
+            If WhatsApp didn&apos;t open automatically, click the button below
+            and we&apos;ll send your payment QR code right away.
           </p>
-        )}
+          <a
+            href={confirmedOrder.whatsappUrl}
+            className="inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold px-6 py-3.5 rounded-full shadow-md transition-colors w-full sm:w-auto"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span>Open WhatsApp to Pay</span>
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
 
         <Button
           onClick={() => router.push("/shop")}
@@ -336,49 +321,21 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Payment Method Selection */}
+            {/* Payment Method */}
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <h2 className="text-xl font-bold text-slate-900">
                 Payment Method
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("WHATSAPP_QR")}
-                  className={`text-left p-4 rounded-2xl border-2 transition-all ${
-                    paymentMethod === "WHATSAPP_QR"
-                      ? "border-orange-500 bg-orange-50/60"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 font-bold text-slate-900 mb-1">
-                    <QrCode className="w-5 h-5 text-orange-600" />
-                    <span>WhatsApp QR Payment</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Redirect to WhatsApp with your order details and receive a
-                    QR code from our team to pay.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("COD")}
-                  className={`text-left p-4 rounded-2xl border-2 transition-all ${
-                    paymentMethod === "COD"
-                      ? "border-orange-500 bg-orange-50/60"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 font-bold text-slate-900 mb-1">
-                    <Banknote className="w-5 h-5 text-slate-700" />
-                    <span>Cash on Delivery</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Pay in cash when your order is delivered to your doorstep.
-                  </p>
-                </button>
+              <div className="p-4 rounded-2xl border-2 border-orange-500 bg-orange-50/60">
+                <div className="flex items-center gap-2.5 font-bold text-slate-900 mb-1">
+                  <QrCode className="w-5 h-5 text-orange-600" />
+                  <span>WhatsApp QR Payment</span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Redirect to WhatsApp with your order details and receive a
+                  QR code from our team to pay.
+                </p>
               </div>
             </div>
 
@@ -395,9 +352,7 @@ export default function CheckoutPage() {
             >
               {isSubmitting
                 ? "Processing..."
-                : paymentMethod === "WHATSAPP_QR"
-                  ? `Place Order & Pay via WhatsApp QR • ₹${cartTotal}`
-                  : `Place Order (COD) • ₹${cartTotal}`}
+                : `Place Order & Pay via WhatsApp QR • ₹${cartTotal}`}
             </Button>
           </form>
         </div>
@@ -450,9 +405,7 @@ export default function CheckoutPage() {
                 <span className="text-2xl text-orange-600">₹{cartTotal}</span>
               </div>
               <p className="text-xs text-slate-500 text-right mt-1">
-                {paymentMethod === "WHATSAPP_QR"
-                  ? "Pay via QR code on WhatsApp"
-                  : "Payment via Cash on Delivery"}
+                Pay via QR code on WhatsApp
               </p>
             </div>
           </div>
