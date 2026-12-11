@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   Package,
+  Pencil,
   Plus,
   QrCode,
   RefreshCw,
@@ -60,6 +61,8 @@ type AdminProduct = {
   malayalamName: string | null;
   slug: string;
   description: string;
+  ingredients?: string | null;
+  storageInstructions?: string | null;
   category: { id: string; name: string };
   variants: AdminVariant[];
   images: AdminProductImage[];
@@ -94,6 +97,7 @@ type AdminOrder = {
 };
 
 type VariantDraft = {
+  id?: string;
   name: string;
   sku: string;
   price: string;
@@ -166,6 +170,7 @@ export default function AdminDashboard({
   const [savingCat, setSavingCat] = useState(false);
 
   // Product form state
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodName, setProdName] = useState("");
   const [prodMalayalam, setProdMalayalam] = useState("");
   const [prodCategoryId, setProdCategoryId] = useState("");
@@ -393,15 +398,62 @@ export default function AdminDashboard({
     await loadAll(true);
   }
 
-  async function handleCreateProduct(e: React.FormEvent) {
+  function resetProductForm() {
+    setEditingProductId(null);
+    setProdName("");
+    setProdMalayalam("");
+    setProdCategoryId(categories[0]?.id || "");
+    setProdDescription("");
+    setProdIngredients("");
+    setProdStorage("");
+    setProdImages([]);
+    setProdVariants([{ name: "250g", sku: "", price: "", stock: "50" }]);
+  }
+
+  function startEditProduct(product: AdminProduct) {
+    setError(null);
+    setNotice(null);
+    setEditingProductId(product.id);
+    setProdName(product.name);
+    setProdMalayalam(product.malayalamName || "");
+    setProdCategoryId(product.category.id);
+    setProdDescription(product.description);
+    setProdIngredients(product.ingredients || "");
+    setProdStorage(product.storageInstructions || "");
+    setProdImages(
+      product.images.map((img) => ({
+        url: img.url,
+        publicId: img.publicId || "",
+      }))
+    );
+    setProdVariants(
+      product.variants.length > 0
+        ? product.variants.map((v) => ({
+            id: v.id,
+            name: v.name,
+            sku: v.sku,
+            price: String(v.price),
+            stock: String(v.stock),
+          }))
+        : [{ name: "250g", sku: "", price: "", stock: "50" }]
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
     setSavingProd(true);
     setError(null);
     setNotice(null);
 
+    const isEditing = Boolean(editingProductId);
+    const endpoint = isEditing
+      ? `/api/admin/products/${editingProductId}`
+      : "/api/admin/products";
+
     try {
-      const res = await fetch("/api/admin/products", {
-        method: "POST",
+      const res = await fetch(endpoint, {
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: prodName,
@@ -411,6 +463,7 @@ export default function AdminDashboard({
           ingredients: prodIngredients,
           storageInstructions: prodStorage,
           variants: prodVariants.map((v) => ({
+            ...(v.id ? { id: v.id } : {}),
             name: v.name,
             sku: v.sku,
             price: Number(v.price),
@@ -426,16 +479,19 @@ export default function AdminDashboard({
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to create product.");
+      if (!res.ok) {
+        throw new Error(
+          data.error ||
+            (isEditing ? "Failed to update product." : "Failed to create product.")
+        );
+      }
 
-      setProdName("");
-      setProdMalayalam("");
-      setProdDescription("");
-      setProdIngredients("");
-      setProdStorage("");
-      setProdImages([]);
-      setProdVariants([{ name: "250g", sku: "", price: "", stock: "50" }]);
-      setNotice(`Product "${data.product.name}" saved to MySQL.`);
+      resetProductForm();
+      setNotice(
+        isEditing
+          ? `Product "${data.product.name}" updated.`
+          : `Product "${data.product.name}" saved to MySQL.`
+      );
       await loadAll(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save product.");
@@ -452,6 +508,9 @@ export default function AdminDashboard({
     if (!res.ok) {
       setError(data.error || "Could not delete product.");
       return;
+    }
+    if (editingProductId === id) {
+      resetProductForm();
     }
     setNotice("Product deleted.");
     await loadAll(true);
@@ -893,15 +952,30 @@ export default function AdminDashboard({
               {/* PRODUCTS TAB */}
               {activeTab === "products" && (
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-                  {/* Create Product Form */}
+                  {/* Create / Edit Product Form */}
                   <form
-                    onSubmit={handleCreateProduct}
+                    onSubmit={handleSaveProduct}
                     className="xl:col-span-5 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4 h-fit"
                   >
-                    <h3 className="text-xl font-black flex items-center gap-2">
-                      <Plus className="w-5 h-5 text-orange-500" />
-                      Add New Product
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xl font-black flex items-center gap-2">
+                        {editingProductId ? (
+                          <Pencil className="w-5 h-5 text-orange-500" />
+                        ) : (
+                          <Plus className="w-5 h-5 text-orange-500" />
+                        )}
+                        {editingProductId ? "Edit Product" : "Add New Product"}
+                      </h3>
+                      {editingProductId && (
+                        <button
+                          type="button"
+                          onClick={resetProductForm}
+                          className="text-xs font-bold text-slate-500 hover:text-slate-900 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
 
                     {categories.length === 0 && (
                       <p className="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl">
@@ -1038,7 +1112,7 @@ export default function AdminDashboard({
                                   setProdImages((prev) =>
                                     prev.filter((_, i) => i !== idx)
                                   );
-                                  if (img.publicId) {
+                                  if (!editingProductId && img.publicId) {
                                     removeCloudinaryUpload(img.publicId);
                                   }
                                 }}
@@ -1159,13 +1233,29 @@ export default function AdminDashboard({
                       </div>
                     </div>
 
-                    <Button
-                      type="submit"
-                      disabled={savingProd || categories.length === 0}
-                      className="w-full bg-slate-900 hover:bg-orange-500 text-white rounded-xl font-bold py-3 h-auto transition-colors"
-                    >
-                      {savingProd ? "Saving to MySQL..." : "Save Product"}
-                    </Button>
+                    <div className="flex gap-2">
+                      {editingProductId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={resetProductForm}
+                          className="rounded-xl font-bold py-3 h-auto"
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                      <Button
+                        type="submit"
+                        disabled={savingProd || categories.length === 0}
+                        className="flex-1 bg-slate-900 hover:bg-orange-500 text-white rounded-xl font-bold py-3 h-auto transition-colors"
+                      >
+                        {savingProd
+                          ? "Saving to MySQL..."
+                          : editingProductId
+                            ? "Update Product"
+                            : "Save Product"}
+                      </Button>
+                    </div>
                   </form>
 
                   {/* Product List */}
@@ -1206,7 +1296,11 @@ export default function AdminDashboard({
                       filteredProducts.map((product) => (
                         <div
                           key={product.id}
-                          className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm flex items-center gap-4"
+                          className={`bg-white rounded-2xl p-4 border shadow-sm flex items-center gap-4 ${
+                            editingProductId === product.id
+                              ? "border-orange-400 ring-2 ring-orange-100"
+                              : "border-slate-100"
+                          }`}
                         >
                           <div className="w-16 h-16 rounded-xl bg-orange-50 overflow-hidden flex-shrink-0 flex items-center justify-center border border-orange-100">
                             {product.images[0]?.url ? (
@@ -1242,14 +1336,24 @@ export default function AdminDashboard({
                                 .join(" • ")}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(product.id)}
-                            className="p-2 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
-                            title="Delete product"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => startEditProduct(product)}
+                              className="p-2 text-slate-600 hover:text-orange-600 hover:bg-orange-50 rounded-xl transition-colors"
+                              title="Edit product"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProduct(product.id)}
+                              className="p-2 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                              title="Delete product"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       ))
                     )}
