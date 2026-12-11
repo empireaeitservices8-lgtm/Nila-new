@@ -383,8 +383,12 @@ export default function AdminDashboard({
     }
   }
 
-  async function handleDeleteCategory(id: string) {
-    if (!confirm("Delete this category?")) return;
+  async function handleDeleteCategory(id: string, productCount = 0) {
+    const confirmMsg =
+      productCount > 0
+        ? `Delete this category and all ${productCount} product(s) inside it? Existing order records will be preserved.`
+        : "Delete this category?";
+    if (!confirm(confirmMsg)) return;
     setError(null);
     const res = await fetch(`/api/admin/categories/${id}`, {
       method: "DELETE",
@@ -1485,7 +1489,12 @@ export default function AdminDashboard({
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleDeleteCategory(cat.id)}
+                            onClick={() =>
+                              handleDeleteCategory(
+                                cat.id,
+                                cat._count?.products ?? 0
+                              )
+                            }
                             className="p-2 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
                             title="Delete category"
                           >

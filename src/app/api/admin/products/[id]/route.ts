@@ -68,57 +68,56 @@ export async function PATCH(
       .map((v) => v.id)
       .filter((vid) => !incomingExistingIds.has(vid));
 
+    const variantsToUpdate = data.variants.filter(
+      (v): v is typeof v & { id: string } =>
+        Boolean(v.id && existingVariantIds.has(v.id))
+    );
+    const variantsToCreate = data.variants.filter(
+      (v) => !v.id || !existingVariantIds.has(v.id)
+    );
+
+    const variantOps: Promise<unknown>[] = [];
+
     if (removedVariantIds.length > 0) {
-      const referencedCount = await prisma.orderItem.count({
-        where: { variantId: { in: removedVariantIds } },
-      });
-      if (referencedCount > 0) {
-        return NextResponse.json(
-          {
-            error:
-              "Cannot remove a size variant that is already part of existing orders. You can still edit its price or stock.",
-          },
-          { status: 400 }
-        );
-      }
+      variantOps.push(
+        prisma.productVariant.deleteMany({
+          where: { id: { in: removedVariantIds } },
+        })
+      );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      if (removedVariantIds.length > 0) {
-        await tx.productVariant.deleteMany({
-          where: { id: { in: removedVariantIds } },
-        });
-      }
+    for (const v of variantsToUpdate) {
+      variantOps.push(
+        prisma.productVariant.update({
+          where: { id: v.id },
+          data: {
+            name: v.name,
+            sku: v.sku,
+            price: v.price,
+            salePrice: v.salePrice ?? null,
+            stock: v.stock,
+          },
+        })
+      );
+    }
 
-      for (const variant of data.variants) {
-        if (variant.id && existingVariantIds.has(variant.id)) {
-          await tx.productVariant.update({
-            where: { id: variant.id },
-            data: {
-              name: variant.name,
-              sku: variant.sku,
-              price: variant.price,
-              salePrice: variant.salePrice ?? null,
-              stock: variant.stock,
-            },
-          });
-        } else {
-          await tx.productVariant.create({
-            data: {
-              productId: id,
-              name: variant.name,
-              sku: variant.sku,
-              price: variant.price,
-              salePrice: variant.salePrice ?? null,
-              stock: variant.stock,
-            },
-          });
-        }
-      }
+    if (variantsToCreate.length > 0) {
+      variantOps.push(
+        prisma.productVariant.createMany({
+          data: variantsToCreate.map((v) => ({
+            productId: id,
+            name: v.name,
+            sku: v.sku,
+            price: v.price,
+            salePrice: v.salePrice ?? null,
+            stock: v.stock,
+          })),
+        })
+      );
+    }
 
-      await tx.productImage.deleteMany({ where: { productId: id } });
-
-      return tx.product.update({
+    await Promise.all([
+      prisma.product.update({
         where: { id },
         data: {
           name: data.name,
@@ -127,8 +126,15 @@ export async function PATCH(
           description: data.description,
           ingredients: data.ingredients || null,
           storageInstructions: data.storageInstructions || null,
-          images: {
-            create: data.images.map((img, index) => ({
+        },
+      }),
+      ...variantOps,
+      (async () => {
+        await prisma.productImage.deleteMany({ where: { productId: id } });
+        if (data.images.length > 0) {
+          await prisma.productImage.createMany({
+            data: data.images.map((img, index) => ({
+              productId: id,
               url: img.url,
               publicId: img.publicId || null,
               alt: img.alt || data.name,
@@ -136,14 +142,18 @@ export async function PATCH(
               type: index === 0 ? "MAIN" : "GALLERY",
               sortOrder: index,
             })),
-          },
-        },
-        include: {
-          category: true,
-          variants: { orderBy: { price: "asc" } },
-          images: { orderBy: [{ isMain: "desc" }, { sortOrder: "asc" }] },
-        },
-      });
+          });
+        }
+      })(),
+    ]);
+
+    const updated = await prisma.product.findUniqueOrThrow({
+      where: { id },
+      include: {
+        category: true,
+        variants: { orderBy: { price: "asc" } },
+        images: { orderBy: [{ isMain: "desc" }, { sortOrder: "asc" }] },
+      },
     });
 
     const keptPublicIds = new Set(

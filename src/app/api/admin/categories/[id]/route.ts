@@ -15,7 +15,11 @@ export async function DELETE(
 
     const category = await prisma.category.findUnique({
       where: { id },
-      include: { _count: { select: { products: true } } },
+      include: {
+        products: {
+          include: { images: true },
+        },
+      },
     });
 
     if (!category) {
@@ -25,21 +29,20 @@ export async function DELETE(
       );
     }
 
-    if (category._count.products > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Cannot delete a category that still has products. Delete or move its products first.",
-        },
-        { status: 400 }
-      );
-    }
-
     await prisma.category.delete({ where: { id } });
 
-    if (category.imagePublicId) {
-      await deleteCloudinaryImage(category.imagePublicId).catch((err) =>
-        console.error("Failed to cleanup category Cloudinary image:", err)
+    const cloudinaryPublicIds = [
+      category.imagePublicId,
+      ...category.products.flatMap((p) => p.images.map((img) => img.publicId)),
+    ].filter((pid): pid is string => Boolean(pid));
+
+    if (cloudinaryPublicIds.length > 0) {
+      await Promise.all(
+        cloudinaryPublicIds.map((pid) =>
+          deleteCloudinaryImage(pid).catch((err) =>
+            console.error("Failed to cleanup Cloudinary image:", err)
+          )
+        )
       );
     }
 
