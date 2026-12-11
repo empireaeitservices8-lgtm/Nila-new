@@ -5,8 +5,8 @@ import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
   ExternalLink,
+  Loader2,
   MessageCircle,
   QrCode,
 } from "lucide-react";
@@ -141,7 +141,6 @@ export default function CheckoutPage() {
           ? error.message
           : "There was an error placing your order. Please try again."
       );
-    } finally {
       setIsSubmitting(false);
     }
   };
@@ -149,9 +148,9 @@ export default function CheckoutPage() {
   if (confirmedOrder) {
     return (
       <div className="container mx-auto px-4 py-20 min-h-[65vh] flex flex-col items-center justify-center text-center">
-        <CheckCircle2 className="w-20 h-20 text-green-500 mb-5" />
+        <Loader2 className="w-14 h-14 text-orange-500 animate-spin mb-5" />
         <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-3">
-          Order Placed Successfully!
+          Redirecting to WhatsApp...
         </h1>
         <p className="text-sm font-mono bg-slate-100 text-slate-700 px-4 py-2 rounded-full mb-5">
           Order ID: {confirmedOrder.orderId} • ₹{confirmedOrder.finalAmount}
@@ -163,7 +162,7 @@ export default function CheckoutPage() {
             <span>Complete Payment via WhatsApp QR Code</span>
           </div>
           <p className="text-sm text-green-800/90 leading-relaxed">
-            Redirecting you to WhatsApp with your pre-filled order details.
+            Opening WhatsApp with your pre-filled order details.
             If WhatsApp didn&apos;t open automatically, click the button below
             and we&apos;ll send your payment QR code right away.
           </p>
